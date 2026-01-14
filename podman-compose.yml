@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  datagrid:
+    image: quay.io/infinispan/server:15.0
+    container_name: rhdg-server
+    ports:
+      - "11222:11222"
+      - "8080:8080"
+    environment:
+      - USER=admin
+      - PASS=admin
+    volumes:
+      - datagrid-data:/opt/infinispan/server/data
+    networks:
+      - rhdg-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11222/rest/v2/cache-managers/default/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  quarkus-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: quarkus-rhdg-app
+    ports:
+      - "8081:8080"
+    environment:
+      - QUARKUS_INFINISPAN_CLIENT_HOSTS=datagrid:11222
+    depends_on:
+      - datagrid
+    networks:
+      - rhdg-network
+
+volumes:
+  datagrid-data:
+
+networks:
+  rhdg-network:
+    driver: bridge
